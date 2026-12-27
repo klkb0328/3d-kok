@@ -69,7 +69,7 @@ AI가 찍은 번호는 작업 파일(.kok)로 나와서 사람이 툴로 열어 
 
 ## 라이선스
 
-[MIT](LICENSE)예요. 고쳐 써도 되고 돈 받는 것에 넣어도 돼요. 저작권 표시와 라이선스 글만 남겨 주세요.
+[MIT](LICENSE)예요. 고쳐 써도 되고 상업적으로 써도 상관없어요. 저작권 표시와 라이선스 글만 남겨 주세요.
 
 안에 들어 있는 것: [Pretendard](https://github.com/orioncactus/pretendard) (OFL-1.1), [Draco](https://github.com/google/draco) (Apache-2.0), [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT), [jpeg-js](https://github.com/jpeg-js/jpeg-js) (BSD-3-Clause), [Electron](https://github.com/electron/electron) (MIT, 윈도우 프로그램에만). 라이선스 글은 [licenses](licenses) 폴더에 있어요. 예시 모델은 이 툴을 위해 코드로 만든 거예요.
 
