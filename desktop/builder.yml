@@ -1,0 +1,35 @@
+appId: app.kok3d.desktop
+productName: 3D 콕
+copyright: Copyright (c) 2026 G9
+directories: { output: out, buildResources: build }
+files: [main.js, preload.js, app.html, package.json]
+asar: true
+npmRebuild: false
+publish: null
+electronLanguages: [ko, en-US]
+compression: maximum
+electronFuses: { runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false, onlyLoadAppFromAsar: true, grantFileProtocolExtraPrivileges: false }
+fileAssociations:
+  - { ext: kok, name: KokWork.File, description: 3D 콕 작업 파일, icon: build/kok.ico, role: Editor }
+win:
+  executableName: 3d-kok
+  icon: build/icon.ico
+  target: [{ target: nsis, arch: [x64] }, { target: portable, arch: [x64] }]
+nsis:
+  oneClick: true
+  packElevateHelper: false
+  include: build/installer.nsh
+  perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 3D 콕
+  uninstallDisplayName: 3D 콕
+  artifactName: 3D-Kok-Setup.exe
+  differentialPackage: false
+  installerLanguages: [ko_KR, en_US]
+  language: '1042'
+portable:
+  artifactName: 3d-kok-portable.exe
+  unpackDirName: true # 켤 때마다 다른 폴더에 풀린다. 켜진 채로 또 눌러도 켜져 있던 것의 파일을 건드리지 않게
+  splashImage: build/splash.bmp

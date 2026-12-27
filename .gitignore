@@ -1,0 +1,6 @@
+node_modules/
+desktop/app.html
+desktop/out/
+desktop/icon/*.png
+test/out/
+__pycache__/

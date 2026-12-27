@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 콕 - 3D 모델 고칠 곳 짚기</title>
+<script>
+// ───────── 여기 값만 바꾸면 돼요 ─────────
+window.CONFIG = {
+  maker: { name: 'G9', link: '' },    // 만든 사람 이름과 주소. 비워 두면 화면에 안 보여요
+  game: { name: '', link: '' },       // 내 게임 이름과 주소. 비워 두면 화면에 안 보여요
+  brush: { start: 20, min: 6, max: 90 }, // 붓 크기 (화면 픽셀)
+  seamInk: 0.53, // 도면에서 칠할 때 조각 가장자리에 묻히는 세기. 0.5를 조금 넘어야 옆 조각으로 안 번진다
+  dragStart: 5,                       // 이만큼(픽셀) 움직이면 클릭이 아니라 드래그로 봐요
+  autosaveDelay: 0.8,                 // 마지막 변경 뒤 자동 저장까지 (초)
+  exportSize: { sheet: 2400, shot: 1000 }, // 내보내는 그림 너비 (픽셀)
+  colors: ['#dc2f1e', '#1069db', '#00834b', '#bd5200', '#a13fe0', '#d81b74', '#007f96', '#7d6600', '#5656e6', '#52607a'], // 번호 색. 흰 숫자가 또렷하게 읽히는 진하기(4.5 대 1)로 골랐어요
+};
+</script>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header id="top">
+  <div class="side">
+    <button id="open" class="btn" title="모델이나 작업 파일 열기 (Ctrl+O)"><svg><use href="#i-open"/></svg><span class="w">파일 열기</span></button>
+    <div id="fname" title=""></div>
+  </div>
+  <div id="tools" role="toolbar" aria-label="도구">
+    <button class="tool on" data-tool="mark" title="클릭한 곳에 번호를 찍어요 (1)"><svg><use href="#i-pin"/></svg><span>찍기</span></button>
+    <button class="tool" data-tool="paint" title="드래그한 곳을 칠해요 (2)"><svg><use href="#i-brush"/></svg><span>칠하기</span></button>
+    <button class="tool" data-tool="erase" title="칠한 곳은 드래그해서 지우고, 번호는 클릭해서 지워요 (3)"><svg><use href="#i-eraser"/></svg><span>지우개</span></button>
+    <button class="tool" data-tool="hide" title="모자나 소매처럼 앞을 가리는 것을 클릭하면 잠깐 안 보여요 (4)"><svg><use href="#i-peel"/></svg><span><em>앞에 있는 것 </em>숨기기</span></button>
+    <label id="sizebox" title="크기 ( [ 와 ] )"><span>크기</span><input id="size" type="range" aria-label="붓 크기"></label>
+  </div>
+  <div class="side end">
+    <button id="undo" class="btn ico" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기"><svg><use href="#i-undo"/></svg></button>
+    <button id="redo" class="btn ico" title="다시 하기 (Ctrl+Y)" aria-label="다시 하기"><svg><use href="#i-redo"/></svg></button>
+    <button id="save" class="btn" title="하던 것을 파일로 저장해요. 나중에 다시 열 수 있어요 (Ctrl+S)"><svg><use href="#i-save"/></svg><span class="w">작업 저장</span></button>
+    <button id="export" class="btn" title="번호 찍힌 그림과 글을 만들어요"><svg><use href="#i-out"/></svg>내보내기</button>
+    <button id="ask" class="btn ico" title="도움말: 기능과 단축키를 한눈에 봐요 (F1)" aria-label="도움말"><svg><use href="#i-help"/></svg></button>
+  </div>
+</header>
+<div id="pre" hidden></div>
+<main id="work">
+  <canvas id="gl"></canvas>
+  <section id="L" class="pane"><canvas class="ov"></canvas>
+    <div class="cap"><b>3D 모델</b></div>
+    <button id="unhide" class="chipbtn" hidden title="숨긴 것을 모두 다시 보여요"><svg><use href="#i-eye"/></svg>숨긴 곳 다시 보이기</button>
+    <div id="toast" role="status"></div>
+    <button id="home" class="btn sm float" title="모델을 처음 방향과 크기로 돌려놔요"><svg><use href="#i-fit"/></svg>처음 모습</button>
+    <div class="hint" id="hintL"></div>
+  </section>
+  <div id="split" title="드래그하면 너비가 바뀌어요"></div>
+  <section id="R" class="pane paper"><canvas class="ov"></canvas>
+    <nav id="tabs" aria-label="부위"></nav>
+    <div id="labels"></div>
+    <div id="inset" hidden><span></span></div>
+    <span id="cutnote" hidden><i></i><b>하늘색은 부위를 떼어 낸 자리</b><i class="hole"></i><b class="hole">회색은 뚫린 구멍</b></span>
+    <span id="uvnote" hidden></span>
+    <div class="float two"><button id="turn" class="btn sm" aria-pressed="false" title="켜면 이쪽 그림도 드래그로 돌려 볼 수 있어요. 끄면 앞뒤 모습으로 돌아와요"><svg><use href="#i-turn"/></svg>펼친 그림 돌리기</button><button id="homeR" class="btn sm" title="이 그림을 처음 크기와 방향으로 돌려놔요"><svg><use href="#i-fit"/></svg>처음 모습</button></div>
+    <div class="hint" id="hintR"></div>
+    <div id="partbar" hidden></div>
+  </section>
+  <aside id="list"><h2>고칠 곳 <em id="count"></em><button id="doubt" hidden title="클로드가 확실하지 않다고 한 번호예요. 누르면 하나씩 보여 줘요"></button></h2><ol id="items"></ol><div id="empty"></div><div id="foot"></div></aside>
+  <div id="pop" hidden><i></i><textarea rows="1" maxlength="200" placeholder="메모를 적어 주세요" aria-label="메모"></textarea><button class="btn dark ok">확인</button><button class="btn ico del" title="이 번호 지우기" aria-label="이 번호 지우기"><svg><use href="#i-trash"/></svg></button></div>
+  <div id="busy" hidden><div><b></b><progress max="1" value="0"></progress><small></small></div></div>
+</main>
+<div id="drop" hidden><div><svg><use href="#i-open"/></svg><b>여기에 놓으세요</b><span>GLB 모델 또는 저장해 둔 작업 파일</span></div></div>
+<dialog id="out"></dialog>
+<dialog id="help" aria-label="도움말"></dialog>
+<dialog id="msg"></dialog>
+<div id="small"><b>화면이 좁아서 쓰기 어려워요</b><span>두 그림을 나란히 봐야 하는 도구예요. 창을 넓히거나 PC에서 열어 주세요.</span></div>
+<input id="file" type="file" accept=".glb,.kok,.zip" hidden>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5H12L10 5H4.500A1.500 1.500 0 0 0 3 6.500z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.500c-4-4.700-6.500-7.900-6.500-11.500a6.500 6.500 0 0 1 13 0c0 3.600-2.500 6.800-6.500 11.500z"/><path d="M10.700 8.200 12.400 7v6.200"/></symbol>
+<symbol id="i-brush" viewBox="0 0 24 24"><path d="M20.500 3.500c-5 2-8.500 5.500-10.800 9.300l2 2c3.800-2.300 7-6 8.800-11.300z"/><path d="M8.500 13.700c-2.200.2-3 1.800-3.300 3.600-.2 1.200-.9 2-2.200 2.400 3.700 1.700 8.200.9 7.800-3.700z"/></symbol>
+<symbol id="i-eraser" viewBox="0 0 24 24"><path d="m13.500 4.500 6 6-8.500 8.500H7l-3.500-3.500a1.400 1.400 0 0 1 0-2z"/><path d="m8.500 9.500 6 6M11 19h9.500"/></symbol>
+<symbol id="i-peel" viewBox="0 0 24 24"><path d="M3 12s3.300-6 9-6 9 6 9 6-3.300 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.600"/><path d="m4 20 16-16"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.500 5 4 9.500 8.500 14"/><path d="M4.500 9.500H14a5 5 0 0 1 0 10h-3"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="M15.500 5 20 9.500 15.500 14"/><path d="M19.500 9.500H10a5 5 0 0 0 0 10h3"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M4.500 3.500h12l4 4v13h-16z"/><path d="M8 3.500v5h7v-5M7.500 20.500v-7h9v7"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M12 15V3.500M7.500 8 12 3.500 16.500 8M4 13v6.500h16V13"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.500h16M9 6V3.500h6V6M6 6.500l1 14h10l1-14M10 10.500v6M14 10.500v6"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 1-4.500L16.500 4l3.500 3.500L8.500 19z"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24"><circle cx="12" cy="5.800" r="3.100"/><path d="M3.500 12.200h17" stroke-dasharray="2.600 2.600"/><path d="M5.500 21v-1.800a3.500 3.500 0 0 1 3.500-3.500h6a3.500 3.500 0 0 1 3.500 3.500V21"/></symbol>
+<symbol id="i-turn" viewBox="0 0 24 24"><path d="M19 8a8.200 8.200 0 1 0 1.200 5"/><path d="M19.600 3.500V8.300h-4.800"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-uv" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 13.5h9.500V4M13.500 13.500V20"/></symbol>
+<symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3.500 6v12M20.500 6v12M3.500 12h17"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M3 12s3.300-6 9-6 9 6 9 6-3.300 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.600"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke-width="3"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><path d="M7.700 8.900a4.300 4.300 0 1 1 6.500 3.700c-1.500.900-2.200 1.700-2.200 3.200M12 19.700v.01"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke-width="3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m4.500 12.500 5 5 10-11"/></symbol>
+</defs></svg>
+<script id="kok-work">/*WORK*/</script>
+<script type="text/plain" id="kok-node">/*NODE*/</script>
+<script>/*JS*/</script>
+<script type="text/plain" id="licenses">
+이 파일에 든 라이브러리와 글꼴의 사용 조건
+
+/*LICENSES*/
+</script>
+</body>
+</html>

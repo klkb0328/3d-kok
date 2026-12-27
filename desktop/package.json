@@ -1,0 +1,19 @@
+{
+  "name": "3d-kok",
+  "productName": "3D 콕",
+  "version": "1.1.0",
+  "description": "3D 콕",
+  "author": "G9",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "node copy.mjs && electron .",
+    "build": "node copy.mjs && electron-builder --win --x64 --config builder.yml"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.56.0"
+  }
+}
