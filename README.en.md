@@ -50,16 +50,6 @@ This is a model I generated with AI. The top row shows the numbered spots, and t
 
 ![Before and after](images/en/compare.jpg)
 
-## Letting an AI do the checking
-
-If your AI can take files and run commands, like Claude, download [index.html](https://github.com/klkb0328/3d-kok/raw/main/index.html) (right-click the link and choose "Save link as"), give it to the AI together with your model, and ask it to check the model with it. This HTML file is both the screen and a command line tool, and instructions for the AI are at the top. The AI runs commands like this:
-
-```
-node index.html check model.glb
-```
-
-The commands work in English, but the output is in Korean only for now. The numbers the AI adds are saved as a project file (.kok), so you can open it in the tool and correct them. Keep in mind that here you are handing the model to that AI yourself, so be careful with models you cannot share. Automatic checking is just a bonus. It misses things, so please look for yourself too.
-
 ## Known weak spots
 
 - Models that are not humanoid may get odd part names. You can fix them in "Edit parts".
