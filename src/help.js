@@ -52,8 +52,8 @@ const cols = () => [
           both('앞에 있는 것 숨기기', 'Hide'),
           '4',
           both(
-            '모자처럼 가리는 것을 클릭하면 잠깐 안 보여요. "숨긴 곳 다시 보이기"를 누르면 돌아와요.',
-            'Click whatever is in the way, like a hat, to hide it for now. "Show hidden pieces" brings it back.',
+            '모자처럼 가리는 것을 클릭하면 잠깐 안 보여요. 3D 모델 위의 눈 단추로 부위마다 껐다 켜고, "모두 보이기"로 한 번에 되돌려요.',
+            'Click whatever is in the way, like a hat, to hide it for now. The eye buttons above the 3D model turn each part off and on, and "Show all" brings it all back.',
           ),
         ],
       ],

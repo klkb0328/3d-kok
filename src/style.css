@@ -430,35 +430,104 @@ input[type='range']:active::-moz-range-thumb {
   margin-right: 5px;
   font-weight: 700;
 }
-.chipbtn {
+#eyes {
   position: absolute;
   left: 12px;
+  right: 12px;
   top: 46px;
+  max-height: 40%;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 2px 3px 0;
+  pointer-events: none;
+}
+#eyes[hidden],
+#eyes [hidden] {
+  display: none;
+}
+#eyes.many {
+  overflow-y: auto;
+  pointer-events: auto;
+}
+#eyes button {
+  pointer-events: auto;
+  box-shadow: 0 1px 3px #1b213026;
+}
+#eyes .btn:disabled {
+  opacity: 1;
+  color: #8a93a4;
+  background: #eef1f5cc;
+  box-shadow: none;
+}
+#eyes .eye {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   height: 32px;
-  padding: 0 12px;
+  padding: 0 9px 0 8px;
+  border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
-  border: 1px solid var(--line);
   color: var(--ink);
   font-weight: 700;
   font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-shadow: 0 1px 3px #1b213026;
+  white-space: nowrap;
 }
-.chipbtn[hidden] {
-  display: none;
-}
-.chipbtn svg {
+#eyes .eye svg,
+#labels .off svg {
   width: 16px;
   height: 16px;
 }
-.chipbtn:hover {
-  background: var(--soft);
+#eyes .eye small {
+  color: var(--red2);
+  font-size: 12px;
 }
-.chipbtn:active {
-  background: #e2e7ee;
+#eyes .eye small:empty {
+  display: none;
+}
+#eyes .eye.off,
+#labels .off {
+  background: #eef1f5cc;
+  border: 1px dashed #7d879a;
+  color: #586174;
+  box-shadow: none;
+}
+#eyes .eye.some svg {
+  color: var(--red2);
+}
+#eyes .eye:hover {
+  background: #dfe4ec;
+  color: var(--ink);
+}
+#eyes .eye:active {
+  background: #cdd4df;
+}
+#gone {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--sub);
+  font-size: 15px;
+  text-align: center;
+  padding: 14px 20px;
+  background: #fff;
+}
+#gone[hidden] {
+  display: none;
+}
+#gone > svg {
+  width: 34px;
+  height: 34px;
+}
+#gone .btn svg {
+  width: 18px;
+  height: 18px;
 }
 .tool:not(.on):active {
   background: #dfe4ec;
@@ -621,6 +690,20 @@ input[type='range']:active::-moz-range-thumb {
   max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+#labels .off {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+}
+#tabs .gone:not(.on) {
+  color: #6b7588;
+  background: #fff;
+}
+#tabs .gone {
+  outline: 1px dashed #9aa3b3;
+  outline-offset: -1px;
 }
 #labels button:hover {
   background: #dfe4ec;
@@ -1165,7 +1248,7 @@ progress::-moz-progress-bar {
   transform: none;
 }
 .low #toast {
-  top: 80px;
+  top: var(--eyes, 86px);
   left: 10px;
 }
 #R #toast {

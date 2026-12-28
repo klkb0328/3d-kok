@@ -169,8 +169,14 @@ function resize() {
   if (R.soft) dpr = 1;
   const g = $('#gl'),
     w = $('#work').getBoundingClientRect();
-  g.width = Math.round(w.width * dpr);
-  g.height = Math.round(w.height * dpr);
+  // 목록 밑으로는 그리지 않는다. 좁은 창에서 목록이 아래를 덮으면 어떤 크롬은 캔버스의 위쪽을 잘라 버린다
+  const ends = Object.values(panes).map(p => p.el.getBoundingClientRect()),
+    gw = Math.max(...ends.map(r => r.right)) - w.left,
+    gh = Math.max(...ends.map(r => r.bottom)) - w.top;
+  g.style.width = gw + 'px';
+  g.style.height = gh + 'px';
+  g.width = Math.round(gw * dpr);
+  g.height = Math.round(gh * dpr);
   H = g.height;
   for (const k in panes) {
     const p = panes[k],
@@ -225,6 +231,7 @@ function resize() {
   dirty(null, true);
 }
 
+const ALL = new Uint32Array(8).fill(0xffffffff);
 const hiPart = hl => {
   const i = hl ? made(S.hover, hl) : -1;
   return i < 0 || allOf(i) ? i : i + 256;
@@ -297,6 +304,7 @@ function frame() {
     S.hover && !S.stroke && !S.quiet && !S.pinHot && (S.edit ? S.editPart >= 0 : S.tool === 'hide')
       ? md.lumpSet(S.hover.lump, lumpMax(), !S.edit, S.edit ? mine() : null)
       : null;
+  const eye = S.eye >= 0 && !S.edit && !S.stroke ? S.eye : -1; // 눈 단추에 마우스를 올린 부위
   for (const k in panes) {
     const p = panes[k];
     R.show(p.t, null, p.rect, {
@@ -305,8 +313,8 @@ function frame() {
       line: uvLine(),
       isl: uvOn() && S.hover && !S.stroke && !S.quiet && S.tool !== 'hide' && md.hasUV(S.hover.face) ? md.isl[M.tri[S.hover.face * 3]] : -1,
       tint: S.edit ? 0.74 : 0,
-      hi: hl,
-      hiP: hiPart(hl),
+      hi: eye < 0 ? hl : ALL,
+      hiP: eye < 0 ? hiPart(hl) : eye,
       edge: dpr,
       hiCol: S.edit && S.editPart >= 0 ? hex(S.parts[S.editPart].color).map(v => v / 255) : [0.95, 0.35, 0.2],
     });
@@ -1633,9 +1641,9 @@ function stamp(h) {
       if (!n) md.slot[w] = 0;
       md.push(w);
     } else if (s.mode === 'hide') {
-      if (md.hide[w] >= a) continue;
+      if (md.hide[w] >= Math.min(a, BRUSHED)) continue;
       keep(w);
-      md.hide[w] = a;
+      md.hide[w] = Math.min(a, BRUSHED);
       md.push(w);
     } else if (s.mode === 'part') {
       if (a < 128 || md.label[w] === S.editPart) continue;
@@ -1787,6 +1795,10 @@ const recenter = it => {
 export const hitAtVertex = (w, d) => atVertex(md, w, d);
 
 // ───────── 숨기기 ─────────
+// md.hide 값: 붓으로 숨긴 것은 253까지, 클릭이나 눈 단추로 숨긴 것은 255, 그 가장자리를 매끈하게 하려고 옆 부위에서 함께 감춘 것은 254
+const BRUSHED = 253,
+  RIM = 254,
+  CLICKED = 255;
 function finishHide(W, a) {
   const b = Uint8Array.from(W, w => md.hide[w]),
     put = v => {
@@ -1804,25 +1816,137 @@ function finishHide(W, a) {
 function countHide() {
   hidVer++;
   let n = 0;
-  const left = new Uint32Array(256);
-  for (let w = 0; w < md.nW; w++)
-    if (md.hide[w] > 127) n++;
-    else left[md.label[w]]++;
+  for (let w = 0; w < md.nW; w++) if (md.hide[w] > 127) n++;
   md.hidden = n;
-  md.left = left;
   R.anyHide = n > 0 || md.hide.some(v => v > 0);
-  $('#unhide').hidden = !n;
+  eyeStates();
+  renderEyes();
+  renderGone();
   cutWords();
 }
+// 부위마다 0 다 보임, 1 일부 숨김, 2 통째로 숨김
+function eyeStates() {
+  const left = new Uint32Array(256),
+    off = new Uint32Array(256);
+  for (let w = 0; w < md.nW; w++) {
+    const v = md.hide[w];
+    if (v <= 127) left[md.label[w]]++;
+    else if (v !== RIM) off[md.label[w]]++;
+  }
+  md.left = left;
+  md.eye = S.parts.map((_, i) => (!off[i] ? 0 : left[i] ? 1 : 2));
+}
+// 3D 모델 위의 눈 단추. 숨기기 도구에서는 부위를 모두, 다른 도구에서는 숨긴 것만 늘어놓는다
+let eyeKey = '';
+function renderEyes() {
+  const e = $('#eyes'),
+    st = md.eye,
+    all = S.tool === 'hide' && !S.edit,
+    any = md.hidden > 0,
+    key = S.parts.map(p => partName(p.name)).join('\n');
+  $('#unhide span').textContent = both('모두 보이기', 'Show all');
+  $('#unhide').title = both('숨긴 것을 모두 다시 보여요', 'Show everything you hid');
+  $('#hideall span').textContent = both('모두 숨기기', 'Hide all');
+  $('#hideall').title = both(
+    '모두 숨긴 다음 볼 부위만 켜면 그것만 볼 수 있어요',
+    'Hide everything, then turn on just the parts you want to see',
+  );
+  $('#unhide').hidden = !any && !all;
+  $('#unhide').disabled = !any;
+  $('#unhide').classList.toggle('dark', any);
+  $('#hideall').hidden = !all;
+  $('#hideall').disabled = st.length > 0 && st.every(v => v === 2);
+  if (key !== eyeKey || e.querySelectorAll('.eye').length !== S.parts.length) {
+    eyeKey = key;
+    S.eye = -1;
+    e.querySelectorAll('.eye').forEach(q => q.remove());
+    S.parts.forEach((p, i) => {
+      const b = el('button', 'eye');
+      b.dataset.i = i;
+      b.append(icon('eye'), el('span', '', partName(p.name)), el('small'));
+      b.onclick = () => {
+        if (S.busy || S.stroke) return;
+        S.eye = -1; // 다시 켠 부위가 제 색으로 보이게. 비추는 것은 마우스를 다시 올릴 때
+        if (md.eye[i]) showPart(i);
+        else hidePart(i);
+      };
+      b.onpointerenter = () => {
+        S.eye = i;
+        dirty();
+      };
+      b.onpointerleave = () => {
+        if (S.eye === i) S.eye = -1;
+        dirty();
+      };
+      e.append(b);
+    });
+  }
+  e.querySelectorAll('.eye').forEach((b, i) => {
+    const v = st[i],
+      n = S.parts[i].name;
+    b.hidden = S.edit || (!all && !v);
+    if (b.hidden && S.eye === i) S.eye = -1;
+    b.classList.toggle('off', v === 2);
+    b.classList.toggle('some', v === 1);
+    b.querySelector('use').setAttribute('href', v ? '#i-peel' : '#i-eye');
+    b.querySelector('small').textContent = v === 1 ? both('일부', 'partly') : '';
+    b.title = v ? both(n + ' 다시 보이기', 'Show ' + partName(n)) : both(n + ' 숨기기', 'Hide ' + partName(n));
+    b.setAttribute('aria-pressed', !v);
+  });
+  e.hidden = !any && !all;
+  $('#L').classList.toggle('low', !e.hidden);
+  eyeRoom();
+}
+const eyeRoom = () => {
+  const e = $('#eyes');
+  e.classList.toggle('many', !e.hidden && e.scrollHeight > e.clientHeight + 2);
+  $('#L').style.setProperty('--eyes', 54 + e.offsetHeight + 'px');
+}; // 알림이 눈 단추를 덮지 않게, 단추가 많으면 굴려 볼 수 있게
+// 펼친 그림에서 숨긴 부위가 있던 자리. 그냥 비워 두면 고장 난 것처럼 보인다
+function renderGone() {
+  const st = md.eye,
+    pg = S.page,
+    one = !uvOn() && pg !== 'all' && st[pg] === 2,
+    all = st.length > 0 && st.every(v => v === 2),
+    g = $('#gone');
+  for (const q of sheet.gone || []) q.dom.remove();
+  sheet.gone = [];
+  g.hidden = S.edit || !(one || all);
+  g.querySelector('b').textContent = one
+    ? both('숨겨 둔 부위예요', 'This part is hidden')
+    : both('모두 숨겨 두었어요', 'Everything is hidden');
+  g.querySelector('button span').textContent = one
+    ? both(S.parts[pg].name + ' 다시 보이기', 'Show ' + partName(S.parts[pg].name))
+    : both('모두 보이기', 'Show all');
+  g.querySelector('button').onclick = () => (one ? showPart(pg) : unhideAll());
+  if (g.hidden && pg === 'all' && !S.edit)
+    for (const t of sheet.tiles || [])
+      if (st[t.part] === 2) {
+        const b = el('button', 'off'),
+          n = S.parts[t.part].name;
+        b.append(icon('peel'), partName(n));
+        b.title = both(n + ' 다시 보이기', 'Show ' + partName(n));
+        through(b, () => showPart(t.part));
+        $('#labels').append(b);
+        sheet.gone.push({ dom: b, t });
+      }
+  document.querySelectorAll('#tabs button[data-i]').forEach(b => b.classList.toggle('gone', st[b.dataset.i] === 2));
+}
+const goneAt = (q, x, y) => {
+  const b = q.t.box,
+    a = x(q.t.ox + (b.x0 + b.x1) / 2),
+    c = y(q.t.oy + (b.y0 + b.y1) / 2),
+    w = (q.w ||= q.dom.offsetWidth) / 2;
+  return [a - w, c - 13, a + w, c + 13];
+};
 function cutWords() {
   $('#cutnote b').textContent = md.hidden
     ? both('하늘색은 떼어 내거나 숨긴 자리', 'Light blue: where parts were separated or hidden')
     : both('하늘색은 부위를 떼어 낸 자리', 'Light blue: where parts were separated');
   noteW = 0;
 }
-function hideWhere(fn0) {
-  const on = new Uint8Array(md.nW);
-  for (let w = 0; w < md.nW; w++) if (fn0(w)) on[w] = 1;
+// on에 1로 적힌 점을 숨길 때 함께 감출 가장자리를 on에 더 적는다
+function trimHide(on) {
   for (let f = 0; f < M.nF; f++) {
     const a = M.wmap[M.tri[f * 3]],
       b = M.wmap[M.tri[f * 3 + 1]],
@@ -1889,30 +2013,66 @@ function hideWhere(fn0) {
     }
     for (const w of rim) on[w] = 8;
   }
-  const fn = w => on[w] > 0,
-    W = [],
-    a = [];
-  for (let w = 0; w < md.nW; w++)
-    if (md.hide[w] < 255 && fn(w)) {
-      W.push(w);
-      a.push(md.hide[w]);
-      md.hide[w] = 255;
-      md.push(w);
-    }
-  if (W.length) finishHide(W, a);
 }
-function unhideAll() {
+// 1.1.0까지는 가장자리도 255로 저장했다. 다 보이는 부위가 "일부 숨김"으로 보이지 않게 254로 고쳐 읽는다
+function oldRims() {
+  if (md.hide.includes(RIM) || !md.hide.includes(CLICKED)) return;
+  eyeStates();
+  const { label: L, hide: h } = md,
+    rim = h.map(() => 0);
+  for (let k = 0; k < 3; k++)
+    for (let f = 0; f < M.nF; f++) {
+      const v = [M.wmap[M.tri[f * 3]], M.wmap[M.tri[f * 3 + 1]], M.wmap[M.tri[f * 3 + 2]]];
+      for (const a of v)
+        if (h[a] === CLICKED && !rim[a] && md.eye[L[a]] === 1 && v.some(b => h[b] === CLICKED && (rim[b] || md.eye[L[b]] === 2)))
+          rim[a] = 1;
+    }
+  const all = new Uint32Array(256),
+    off = new Uint32Array(256);
+  for (let w = 0; w < md.nW; w++) {
+    all[L[w]]++;
+    if (h[w] === CLICKED && !rim[w]) off[L[w]]++;
+  }
+  for (let w = 0; w < md.nW; w++) if (h[w] === CLICKED && md.eye[L[w]] === 1 && (rim[w] || off[L[w]] < all[L[w]] * 0.01)) h[w] = RIM;
+}
+function setHide(fn) {
   const W = [],
     a = [];
-  for (let w = 0; w < md.nW; w++)
-    if (md.hide[w]) {
-      W.push(w);
-      a.push(md.hide[w]);
-      md.hide[w] = 0;
-      md.push(w);
-    }
+  for (let w = 0; w < md.nW; w++) {
+    const o = md.hide[w],
+      v = fn(w, o);
+    if (v === o) continue;
+    W.push(w);
+    a.push(o);
+    md.hide[w] = v;
+    md.push(w);
+  }
   if (W.length) finishHide(W, a);
 }
+function hideWhere(fn0) {
+  const on = new Uint8Array(md.nW);
+  for (let w = 0; w < md.nW; w++) if (fn0(w)) on[w] = 1;
+  trimHide(on);
+  setHide((w, o) => Math.max(o, on[w] & 1 ? CLICKED : on[w] && o <= 127 ? RIM : 0));
+}
+const hidePart = i => {
+  S.quiet = true;
+  hideWhere(w => md.label[w] === i);
+};
+// 부위 하나만 다시 보인다. 다른 부위를 숨기며 다듬은 가장자리는 남은 것에 맞춰 새로 잰다
+function showPart(i) {
+  const old = md.hide,
+    left = old.map((v, w) => (v === RIM || md.label[w] === i ? 0 : v)),
+    on = left.map(v => (v === CLICKED ? 1 : 0));
+  S.quiet = true;
+  if (on.includes(1)) {
+    md.hide = left;
+    trimHide(on);
+    md.hide = old;
+  }
+  setHide(w => (on[w] && left[w] <= 127 ? RIM : left[w]));
+}
+const unhideAll = () => setHide(() => 0);
 
 // ───────── 부위 ─────────
 function setPartsFrom(lab, parts, keepPage) {
@@ -1957,6 +2117,7 @@ function refreshParts(keepPage) {
   md.stats = stats;
   for (const it of S.items) it.part = md.facePart[it.face];
   if (S.page !== 'all' && !uvOn() && !S.parts[S.page]) S.page = 'all';
+  eyeStates();
   setPage(keepPage ? S.page : 'all');
   renderPartbar();
   renderList();
@@ -2497,6 +2658,9 @@ function setPage(pg) {
       L.append(h.dom);
     }
   turnHeads();
+  renderEyes();
+  sheet.gone = [];
+  renderGone();
   panes.R.motion = 0;
   dirty('R', true);
   requestAnimationFrame(() => {
@@ -2724,6 +2888,20 @@ function placeLabels() {
           ? 'hidden'
           : '';
     }
+  const put = [];
+  for (const q of sheet.gone || []) {
+    const c = goneAt(q, x, y),
+      no =
+        c[0] < 2 ||
+        c[2] > sheet.w - 2 ||
+        c[1] < (sheet.topH || 40) + 2 ||
+        c[3] > sheet.h - 46 ||
+        put.some(o => c[0] < o[2] + 4 && c[2] > o[0] - 4 && c[1] < o[3] + 2 && c[3] > o[1] - 2);
+    q.dom.style.left = (c[0] + c[2]) / 2 + 'px';
+    q.dom.style.top = (c[1] + c[3]) / 2 + 'px';
+    q.dom.style.visibility = no ? 'hidden' : '';
+    if (!no) put.push(c);
+  }
   placeNote();
   if (sheet.heads)
     for (const h of sheet.heads) {
@@ -2788,6 +2966,7 @@ function placeNames(ts, x, y) {
     [0, sheet.ht, sheet.hb, sheet.h, 300],
     [sheet.rb, sheet.ht, sheet.w, sheet.h, 300],
   );
+  for (const q of sheet.gone || []) pins.push(goneAt(q, x, y)); // 숨긴 부위 자리의 눈 단추
   /* 아래의 안내 띠와 단추 자리 */ const keep =
     same && ts.every(t => t.lx !== undefined)
       ? sheet.tiles.map(t => {
@@ -2895,8 +3074,8 @@ function emptyClick(k, d) {
     toast(
       md.hidden
         ? both(
-            '숨긴 자리의 빈 속이라 ' + no + '. 겉면을 ' + go + '하거나 "숨긴 곳 다시 보이기"를 누르세요.',
-            'This is the empty inside of something you hid, so ' + no + '. ' + go + ' on the outer surface, or press "Show hidden pieces".',
+            '숨긴 자리의 빈 속이라 ' + no + '. 겉면을 ' + go + '하거나 "모두 보이기"를 누르세요.',
+            'This is the empty inside of something you hid, so ' + no + '. ' + go + ' on the outer surface, or press "Show all".',
           )
         : k === 'L'
           ? both(
@@ -3425,6 +3604,7 @@ function setTool(t) {
   $('#sizebox').classList.toggle('on', S.edit ? S.editPart >= 0 : t !== 'mark');
   hints();
   renderEmpty();
+  if (md && md.eye) renderEyes();
   dirty();
 }
 const fitHint = () => {
@@ -3701,7 +3881,10 @@ const GUIDE = () => ({
   ],
   hide: [
     both('앞을 가리는 것을 클릭하세요.', 'Click whatever is in the way.'),
-    both('숨긴 다음 "찍기"를 고르면 그 안쪽을 찍을 수 있어요.', 'Once it is hidden, choose "Pin" to mark what was behind it.'),
+    both(
+      '3D 모델 위의 눈 단추로 부위마다 껐다 켤 수 있어요. 숨긴 다음 "찍기"를 고르면 그 안쪽을 찍을 수 있어요.',
+      'The eye buttons above the 3D model turn each part off and on. Once something is hidden, choose "Pin" to mark what was behind it.',
+    ),
   ],
 });
 function renderEmpty() {
@@ -4094,7 +4277,6 @@ export function toast(t, btn, fn, ms = 0, k = 'L') {
   const e = $('#toast');
   toastFor = null;
   if (btn) queueMicrotask(() => (toastFor = [S.undo.at(-1)]));
-  $('#L').classList.toggle('low', !$('#unhide').hidden);
   e.textContent = t;
   if (btn) {
     const b = el('button', '', btn);
@@ -4284,6 +4466,7 @@ function applyWork(w) {
     });
     if (w.label) md.label = w.label;
     S.parts = w.parts;
+    oldRims();
   }
   const same = w.nW === M.nW && w.nF === M.nF;
   S.items = w.items.map(i => ({ ...i, hid: same && w.hides ? w.hides[i.hid] : undefined }));
@@ -4983,6 +5166,10 @@ function bindUI() {
   };
   setBrush(C.brush.start);
   $('#unhide').onclick = unhideAll;
+  $('#hideall').onclick = () => {
+    S.quiet = true;
+    hideWhere(() => true);
+  };
   $('#home').onclick = () => {
     if (!md) return;
     anim = null;
@@ -5104,6 +5291,7 @@ function bindUI() {
   const ro = new ResizeObserver(() => {
     if (R) resize();
   });
+  new ResizeObserver(eyeRoom).observe($('#eyes'));
   for (const q of ['#work', '#L', '#R']) ro.observe($(q)); // 목록이 아래에 놓인 창에서는 목록 높이만 바뀌어도 그림 칸이 달라진다
   $('#gl').addEventListener('webglcontextlost', e => {
     e.preventDefault();

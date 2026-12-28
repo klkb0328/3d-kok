@@ -115,8 +115,6 @@ export const EN = {
   '도움말: 기능과 단축키를 한눈에 봐요 (F1)': 'Help: all features and shortcuts at a glance (F1)',
   도움말: 'Help',
   '3D 모델': '3D model',
-  '숨긴 것을 모두 다시 보여요': 'Show everything you hid',
-  '숨긴 곳 다시 보이기': 'Show hidden pieces',
   '모델을 처음 방향과 크기로 돌려놔요': 'Put the model back to its first angle and size',
   '처음 모습': 'Reset view',
   '드래그하면 너비가 바뀌어요': 'Drag to change the width',

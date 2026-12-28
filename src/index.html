@@ -45,7 +45,7 @@ window.CONFIG = {
   <canvas id="gl"></canvas>
   <section id="L" class="pane"><canvas class="ov"></canvas>
     <div class="cap"><b>3D 모델</b></div>
-    <button id="unhide" class="chipbtn" hidden title="숨긴 것을 모두 다시 보여요"><svg><use href="#i-eye"/></svg>숨긴 곳 다시 보이기</button>
+    <div id="eyes" hidden><button id="unhide" class="btn sm" hidden><svg><use href="#i-eye"/></svg><span></span></button><button id="hideall" class="btn sm" hidden><svg><use href="#i-peel"/></svg><span></span></button></div>
     <div id="toast" role="status"></div>
     <button id="home" class="btn sm float" title="모델을 처음 방향과 크기로 돌려놔요"><svg><use href="#i-fit"/></svg>처음 모습</button>
     <div class="hint" id="hintL"></div>
@@ -54,6 +54,7 @@ window.CONFIG = {
   <section id="R" class="pane paper"><canvas class="ov"></canvas>
     <nav id="tabs" aria-label="부위"></nav>
     <div id="labels"></div>
+    <div id="gone" hidden><svg><use href="#i-peel"/></svg><b></b><button class="btn dark"><svg><use href="#i-eye"/></svg><span></span></button></div>
     <div id="inset" hidden><span></span></div>
     <span id="cutnote" hidden><i></i><b>하늘색은 부위를 떼어 낸 자리</b><i class="hole"></i><b class="hole">회색은 뚫린 구멍</b></span>
     <span id="uvnote" hidden></span>

@@ -42,7 +42,7 @@ Press "Export" at the top right to get pictures with the numbers on them, and ma
 
 ![The export window](images/en/3_export.jpg)
 
-Press "Save project" if you want to continue later. If a hat or clothes are in the way, use "Hide" to hide them temporarily. Everything else, including shortcuts, is behind the **?** button in the tool.
+Press "Save project" if you want to continue later. If a hat or clothes are in the way, use "Hide" to hide them temporarily. You can also turn each part off and on with its eye button. Everything else, including shortcuts, is behind the **?** button in the tool.
 
 ## The numbered spots, before and after
 
